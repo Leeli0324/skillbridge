@@ -11,6 +11,8 @@ Zed, Goose, Factory, Qoder, Warp, Aider, Kimi CLI, CodeBuddy, Junie,
 WorkBuddy, Amazon Q, AntiGravity, and the cross-agent
 [agentskills.io](https://agentskills.io) standard directory.
 
+[English](README.md) | [中文](README.zh-CN.md)
+
 [![ci](https://github.com/leeli0324/skillbridge/actions/workflows/ci.yml/badge.svg)](https://github.com/leeli0324/skillbridge/actions)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![python: 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
@@ -72,34 +74,108 @@ skillbridge clean
 
 Run `skillbridge list` for the full support matrix.
 
-## The canonical format
+## Example: one SQL-review skill → every agent
 
-Your skills live in `skills/<name>/SKILL.md` — a superset of the Claude
-Code SKILL.md format, so the canonical file already works in Claude
-Code (and OpenClaw, GitLab Duo and others read `skills/` directly).
+Start from the canonical skill
+[`skills/sql-query-reviewer/SKILL.md`](skills/sql-query-reviewer/SKILL.md):
 
 ```markdown
 ---
 name: sql-query-reviewer
-description: Review SQL queries for correctness, performance and injection
-             risk. Use when the user asks to review, optimize or write SQL.
+description: Review SQL queries, migrations and ORM query code for correctness, performance and injection risk. Use when the user asks to review, optimize, explain or write SQL, when a PR touches migrations, or when a query is slow.
 license: MIT
 version: 1.0.0
-tags: [database, sql, review]
-globs: ["**/*.sql", "**/migrations/**"]   # relevant file patterns
-always: false                              # also ship as an always-on rule
-allowed-tools: [Read, Grep]                # tool allow-list hint
-when-to-use: On PRs touching SQL files
+tags: [database, sql, review, performance]
+globs: ["**/*.sql", "**/migrations/**", "**/*.prisma"]
+always: false
+allowed-tools: []
+when-to-use: "On PRs touching .sql, migrations, or ORM query code"
 ---
 
 # SQL Query Reviewer
 
 ## When to use
+- The user asks to review, optimize, explain, or write SQL.
 - ...
 
 ## Instructions
 1. ...
 ```
+
+Run `skillbridge sync` and it lands in every agent's native dialect:
+
+```text
+demo/
+├── .claude/skills/sql-query-reviewer/SKILL.md       # Claude Code
+├── .cursor/skills/sql-query-reviewer/SKILL.md       # Cursor (paths: not globs:)
+├── .cursor/rules/sql-query-reviewer.mdc             # Cursor rules
+├── .codex/skills/sql-query-reviewer/SKILL.md        # Codex (space-delimited allowed-tools)
+├── .gemini/skills/sql-query-reviewer/SKILL.md       # Gemini (name+description only)
+├── .agents/skills/sql-query-reviewer/SKILL.md       # agentskills.io standard (12+ agents)
+├── .kiro/skills/ + .kiro/steering/sql-query-reviewer.md  # Kiro (inclusion: fileMatch)
+├── .windsurf/rules/sql-query-reviewer.md            # Windsurf (trigger: glob)
+├── .augment/rules/sql-query-reviewer.md             # Augment (type: agent_requested)
+├── .clinerules/sql-query-reviewer.md                # Cline rule (paths: frontmatter)
+├── .clinerules/workflows/sql-query-reviewer.md      # Cline workflow (/name.md)
+├── .aider/rules/sql-query-reviewer.md               # Aider convention
+├── .github/copilot-instructions.md                  # Copilot (merged, always-on)
+├── .github/agents/ · .github/prompts/ · .github/instructions/
+├── AGENTS.md · GEMINI.md · JULES.md · QWEN.md · QODER.md · CRUSH.md · .goosehints
+└── ... (45 targets in total)
+```
+
+The **same skill** rendered in three different dialects:
+
+Cursor rules (`.mdc`) — brace-expanded globs:
+
+```markdown
+---
+description: Review SQL queries, migrations and ORM query code for ...
+globs: {**/*.sql,**/migrations/**,**/*.prisma}
+alwaysApply: false
+---
+# SQL Query Reviewer
+...
+```
+
+Kiro steering — `inclusion: fileMatch` replaces `always`/`globs`:
+
+```markdown
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/*.sql", "**/migrations/**", "**/*.prisma"]
+---
+# SQL Query Reviewer
+...
+```
+
+Gemini CLI — the strictest dialect, only `name` + `description`:
+
+```markdown
+---
+name: sql-query-reviewer
+description: Review SQL queries, migrations and ORM query code for ...
+---
+# SQL Query Reviewer
+...
+```
+
+And `sync --report` makes each agent's trade-offs explicit instead of
+silent:
+
+```text
+  claude-code     sql-query-reviewer  carries [name, description, license, allowed-tools]; drops [version, tags, globs, always, when-to-use]
+  cursor          sql-query-reviewer  carries [name, description, globs]; drops [license, version, tags, always, allowed-tools, when-to-use]
+  gemini          sql-query-reviewer  carries [name, description]; drops [license, version, tags, globs, always, allowed-tools, when-to-use]
+  kiro-steering   sql-query-reviewer  carries [description, globs, always]; drops [name, license, version, tags, allowed-tools, when-to-use]
+  aider-rules     sql-query-reviewer  carries [description]; drops [name, license, version, tags, globs, always, allowed-tools, when-to-use]
+```
+
+## The canonical format
+
+Your skills live in `skills/<name>/SKILL.md` — a superset of the Claude
+Code SKILL.md format, so the canonical file already works in Claude
+Code (and OpenClaw, GitLab Duo and others read `skills/` directly).
 
 | Field | Required | Meaning |
 |---|---|---|
