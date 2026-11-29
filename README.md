@@ -11,7 +11,7 @@ Zed, Goose, Factory, Qoder, Warp, Aider, Kimi CLI, CodeBuddy, Junie,
 WorkBuddy, Amazon Q, AntiGravity, and the cross-agent
 [agentskills.io](https://agentskills.io) standard directory.
 
-[![ci](https://github.com/yourname/skillbridge/actions/workflows/ci.yml/badge.svg)](https://github.com/yourname/skillbridge/actions)
+[![ci](https://github.com/leeli0324/skillbridge/actions/workflows/ci.yml/badge.svg)](https://github.com/leeli0324/skillbridge/actions)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![python: 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
 
@@ -167,7 +167,7 @@ agent's official docs; sources and confidence levels are kept in
 | Fresh 2025–26 targets (Kiro, Kimi, Junie, CodeBuddy, WorkBuddy, Zencoder, GitLab Duo...) | ✅ | partial | ❌ | ❌ | partial |
 
 Agent formats evolve fast. If a target's convention changed, [open an
-issue](https://github.com/yourname/skillbridge/issues) — adding or
+issue](https://github.com/leeli0324/skillbridge/issues) — adding or
 fixing a target is ~20 lines (see CONTRIBUTING).
 
 ## Examples
