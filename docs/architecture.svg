@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="560" viewBox="0 0 880 560" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+  <rect width="880" height="560" fill="#0d1117"/>
+  <style>
+    .line { stroke: #3fb950; stroke-width: 1.2; opacity: 0.55; }
+    .box { fill: #161b22; stroke: #3fb950; stroke-width: 1.5; }
+    .title { fill: #e6edf3; font-size: 15px; font-weight: bold; }
+    .sub { fill: #8b949e; font-size: 11px; }
+    .dir { fill: #58a6ff; font-size: 10.5px; }
+    .tag { fill: #f0883e; font-size: 10px; }
+  </style>
+
+  <!-- center canonical skill -->
+  <rect class="box" x="330" y="228" width="220" height="104" rx="10"/>
+  <text class="title" x="440" y="256" text-anchor="middle">skills/&lt;name&gt;/SKILL.md</text>
+  <text class="sub" x="440" y="276" text-anchor="middle">one canonical source of truth</text>
+  <text class="dir" x="440" y="298" text-anchor="middle">name · description · globs · always</text>
+  <text class="tag" x="440" y="316" text-anchor="middle">also works in Claude Code as-is</text>
+
+  <!-- skill-dir family -->
+  <line class="line" x1="440" y1="228" x2="130" y2="90"/>
+  <rect class="box" x="30" y="40" width="200" height="100"/>
+  <text class="title" x="130" y="66" text-anchor="middle">skill-dir targets</text>
+  <text class="dir" x="130" y="86" text-anchor="middle">.claude/skills/ · .cursor/</text>
+  <text class="dir" x="130" y="102" text-anchor="middle">.codex/ · .gemini/ · .opencode/</text>
+  <text class="dir" x="130" y="118" text-anchor="middle">.amp/ · .cline/ · .roo/ · .crush/</text>
+  <text class="sub" x="130" y="132" text-anchor="middle">SKILL.md re-emitted per dialect</text>
+
+  <!-- rules family -->
+  <line class="line" x1="440" y1="228" x2="130" y2="330"/>
+  <rect class="box" x="30" y="280" width="200" height="100"/>
+  <text class="title" x="130" y="306" text-anchor="middle">rules targets</text>
+  <text class="dir" x="130" y="326" text-anchor="middle">.cursor/rules/*.mdc</text>
+  <text class="dir" x="130" y="342" text-anchor="middle">.windsurf/ · .trae/ · .qwen/</text>
+  <text class="dir" x="130" y="358" text-anchor="middle">.clinerules/ · .kilocode/ · .goose/</text>
+  <text class="sub" x="130" y="372" text-anchor="middle">description + globs + alwaysApply</text>
+
+  <!-- instructions family -->
+  <line class="line" x1="440" y1="228" x2="750" y2="90"/>
+  <rect class="box" x="650" y="40" width="200" height="100"/>
+  <text class="title" x="750" y="66" text-anchor="middle">instructions targets</text>
+  <text class="dir" x="750" y="86" text-anchor="middle">AGENTS.md · GEMINI.md</text>
+  <text class="dir" x="750" y="102" text-anchor="middle">JULES.md · QWEN.md · KIRO.md</text>
+  <text class="dir" x="750" y="118" text-anchor="middle">copilot-instructions.md</text>
+  <text class="sub" x="750" y="132" text-anchor="middle">marker-delimited merge</text>
+
+  <!-- prompt/agent family -->
+  <line class="line" x1="440" y1="228" x2="750" y2="330"/>
+  <rect class="box" x="650" y="280" width="200" height="100"/>
+  <text class="title" x="750" y="306" text-anchor="middle">prompt / agent files</text>
+  <text class="dir" x="750" y="326" text-anchor="middle">.github/agents/&lt;name&gt;.md</text>
+  <text class="dir" x="750" y="342" text-anchor="middle">.github/prompts/&lt;name&gt;.prompt.md</text>
+  <text class="sub" x="750" y="366" text-anchor="middle">@mention + slash commands</text>
+
+  <!-- footer -->
+  <line class="line" x1="440" y1="332" x2="440" y2="420"/>
+  <text class="title" x="440" y="452" text-anchor="middle">skillbridge sync --root .</text>
+  <text class="sub" x="440" y="474" text-anchor="middle">idempotent · zero dependencies · --dry-run · --scope user · clean</text>
+  <text class="tag" x="440" y="502" text-anchor="middle">35+ targets · MIT · Python 3.9+</text>
+</svg>

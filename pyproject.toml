@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skillbridge"
+version = "0.1.0"
+description = "Write one skill. Ship it to every agent. One canonical SKILL.md compiled to 30+ coding agents' native formats."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["ai", "agents", "skills", "claude-code", "cursor", "codex", "copilot", "rules"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Code Generators",
+]
+
+[project.scripts]
+skillbridge = "skillbridge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
