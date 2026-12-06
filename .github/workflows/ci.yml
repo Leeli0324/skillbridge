@@ -13,6 +13,14 @@ jobs:
       matrix:
         python-version: ["3.9", "3.12", "3.13"]
         os: [ubuntu-latest, macos-latest, windows-latest]
+        exclude:
+          # ubuntu-latest is 26.04, which has no Python 3.9 in the
+          # setup-python manifest; test 3.9 on 22.04 instead.
+          - python-version: "3.9"
+            os: ubuntu-latest
+        include:
+          - python-version: "3.9"
+            os: ubuntu-22.04
     runs-on: ${{ matrix.os }}
     env:
       PYTHONPATH: src
