@@ -2,21 +2,24 @@
 
 Different agents use different frontmatter schemas; each target here
 matches its agent's documented schema (see research/agents-group-*.md).
+Agents whose rules are plain Markdown (Roo, Kilo, Amazon Q, Qwen) get a
+plain renderer with NO frontmatter — emitting an unverified schema is
+worse than emitting none.
 """
 
 from __future__ import annotations
 
 from typing import List, Optional
 
+from ..frontmatter import yaml_scalar
 from ..model import Skill
 from .base import OutputFile, Target
-from .renderers import auto_header, render_rules_file
+from .renderers import auto_header, render_plain_rule, render_rules_file, yaml_list
 
 
 class RulesTarget(Target):
     """Emits one ``<path>/<skill.name><extension>`` file per skill with
-    the common rules shape (description / globs / version / alwaysApply).
-    """
+    the common rules shape (description / globs / version / alwaysApply)."""
 
     kind = "rules"
 
@@ -28,7 +31,7 @@ class RulesTarget(Target):
         user_dir: Optional[str] = None,
         extension: str = ".md",
         extra_frontmatter: Optional[dict] = None,
-        include_version: bool = True,
+        include_version: Optional[bool] = None,
         description: str = "",
         carries: Optional[tuple] = None,
     ):
@@ -38,9 +41,14 @@ class RulesTarget(Target):
         self.user_dir = user_dir
         self.extension = extension
         self.extra_frontmatter = extra_frontmatter or {}
-        self.include_version = include_version
         self.description = description
-        self.carries = carries if carries is not None else ("description", "globs", "always")
+        if carries is None:
+            carries = ("description", "globs", "always", "version")
+        self.carries = carries
+        # Version is only emitted when the target's schema carries it.
+        self.include_version = (
+            include_version if include_version is not None else ("version" in self.carries)
+        )
         self.scopes = ("project", "user") if user_dir else ("project",)
 
     def emit(self, skill: Skill, scope: str) -> List[OutputFile]:
@@ -58,6 +66,33 @@ class RulesTarget(Target):
         ]
 
 
+class PlainRulesTarget(Target):
+    """Plain-Markdown rules (Roo Code, Kilo Code, Amazon Q, Qwen)."""
+
+    kind = "rules"
+
+    def __init__(
+        self,
+        id: str,
+        label: str,
+        project_dir: str,
+        user_dir: Optional[str] = None,
+        description: str = "",
+    ):
+        self.id = id
+        self.label = label
+        self.project_dir = project_dir
+        self.user_dir = user_dir
+        self.description = description
+        self.carries = ("description",)
+        self.scopes = ("project", "user") if user_dir else ("project",)
+
+    def emit(self, skill: Skill, scope: str) -> List[OutputFile]:
+        base = self.user_dir if scope == "user" else self.project_dir
+        rel = "{}/{}.md".format(base.rstrip("/"), skill.name)
+        return [OutputFile(rel_path=rel, content=render_plain_rule(skill))]
+
+
 class WindsurfRulesTarget(RulesTarget):
     """Windsurf frontmatter: description, trigger, globs (array)."""
 
@@ -70,10 +105,10 @@ class WindsurfRulesTarget(RulesTarget):
             trigger = "model_decision"
         base = self.user_dir if scope == "user" else self.project_dir
         rel = "{}/{}{}".format(base.rstrip("/"), skill.name, self.extension)
-        lines = ["---", "description: {}".format(skill.description)]
+        lines = ["---", "description: {}".format(yaml_scalar(skill.description))]
         lines.append("trigger: {}".format(trigger))
         if trigger == "glob":
-            lines.append("globs: {}".format(_yaml_list(skill.globs)))
+            lines.append("globs: " + yaml_list(skill.globs))
         lines.append("---")
         lines.append("")
         header = auto_header(skill)
@@ -107,7 +142,7 @@ class ClineRulesTarget(Target):
             lines.append("---")
             lines.append("paths:")
             for g in skill.globs:
-                lines.append('  - "{}"'.format(g))
+                lines.append("  - {}".format(yaml_scalar(g)))
             lines.append("---")
             lines.append("")
         header = auto_header(skill)
@@ -130,7 +165,7 @@ class WorkflowTarget(Target):
         self.project_dir = project_dir
         self.user_dir = user_dir
         self.description = description
-        self.carries = ()
+        self.carries = ("description",)
         self.scopes = ("project", "user") if user_dir else ("project",)
 
     def emit(self, skill: Skill, scope: str) -> List[OutputFile]:
@@ -139,10 +174,12 @@ class WorkflowTarget(Target):
         header = auto_header(skill)
         if header:
             content = "{}\n\n{}\n\n{}".format(
-                header, skill.description.strip(), skill.body.strip()
+                header, " ".join(skill.description.split()), skill.body.strip()
             )
         else:
-            content = "{}\n\n{}".format(skill.description.strip(), skill.body.strip())
+            content = "{}\n\n{}".format(
+                " ".join(skill.description.split()), skill.body.strip()
+            )
         return [OutputFile(rel_path=rel, content=content + "\n")]
 
 
@@ -155,9 +192,9 @@ class TraeRulesTarget(RulesTarget):
         lines = ["---"]
         lines.append("alwaysApply: {}".format("true" if skill.always else "false"))
         if not skill.always:
-            lines.append("description: {}".format(skill.description))
+            lines.append("description: {}".format(yaml_scalar(skill.description)))
             if skill.globs:
-                lines.append("globs: {}".format(",".join(skill.globs)))
+                lines.append("globs: {}".format(yaml_scalar(",".join(skill.globs))))
         lines.append("---")
         lines.append("")
         header = auto_header(skill)
@@ -183,11 +220,11 @@ class KiroSteeringTarget(RulesTarget):
             lines.append("inclusion: always")
         elif skill.globs:
             lines.append("inclusion: fileMatch")
-            lines.append("fileMatchPattern: {}".format(_yaml_list(skill.globs)))
+            lines.append("fileMatchPattern: " + yaml_list(skill.globs))
         else:
             lines.append("inclusion: auto")
             lines.append("name: {}".format(skill.name))
-            lines.append("description: {}".format(skill.description))
+            lines.append("description: {}".format(yaml_scalar(skill.description)))
         lines.append("---")
         lines.append("")
         header = auto_header(skill)
@@ -202,7 +239,7 @@ class KiroSteeringTarget(RulesTarget):
 class AugmentRulesTarget(RulesTarget):
     """Augment rules: ``type: always_apply | agent_requested | manual``.
 
-    Docs: docs.augmentcode.com/setup-augment/guidelines.
+    Docs: docs.augmentcode.com/setup-augment/guidelines. No globs field.
     """
 
     def emit(self, skill: Skill, scope: str) -> List[OutputFile]:
@@ -211,7 +248,7 @@ class AugmentRulesTarget(RulesTarget):
         type_ = "always_apply" if skill.always else "agent_requested"
         lines = ["---", "type: {}".format(type_)]
         if type_ == "agent_requested":
-            lines.append("description: {}".format(skill.description))
+            lines.append("description: {}".format(yaml_scalar(skill.description)))
         lines.append("---")
         lines.append("")
         header = auto_header(skill)
@@ -237,9 +274,9 @@ class QoderRulesTarget(RulesTarget):
             type_ = "model"
         lines = ["---", "type: {}".format(type_)]
         if type_ == "model":
-            lines.append("description: {}".format(skill.description))
+            lines.append("description: {}".format(yaml_scalar(skill.description)))
         if type_ == "files":
-            lines.append("globs: {}".format(",".join(skill.globs)))
+            lines.append("globs: {}".format(yaml_scalar(",".join(skill.globs))))
         lines.append("---")
         lines.append("")
         header = auto_header(skill)
@@ -270,12 +307,10 @@ class AiderConventionsTarget(Target):
 
     def emit(self, skill: Skill, scope: str) -> List[OutputFile]:
         rel = "{}/{}.md".format(self.project_dir.rstrip("/"), skill.name)
-        content = "> {}\n\n{}".format(skill.description.strip(), skill.body.strip())
+        content = "> {}\n\n{}".format(
+            " ".join(skill.description.split()), skill.body.strip()
+        )
         return [OutputFile(rel_path=rel, content=content + "\n")]
-
-
-def _yaml_list(items: List[str]) -> str:
-    return "[" + ", ".join('"{}"'.format(i.replace('"', '\\"')) for i in items) + "]"
 
 
 def build_rules_targets() -> List[Target]:
@@ -287,6 +322,7 @@ def build_rules_targets() -> List[Target]:
             ".cursor/rules",
             extension=".mdc",
             include_version=False,
+            carries=("description", "globs", "always"),
             description="alwaysApply + description + globs; prefer the cursor skills target",
         ),
         WindsurfRulesTarget(
@@ -295,6 +331,7 @@ def build_rules_targets() -> List[Target]:
             ".windsurf/rules",
             ".codeium/windsurf/rules",
             extension=".md",
+            carries=("description", "globs", "always"),
             description="Per-rule files; trigger: always|glob|model_decision",
         ),
         ClineRulesTarget(
@@ -311,19 +348,17 @@ def build_rules_targets() -> List[Target]:
             "Documents/Cline/Workflows",
             description="Manual slash-command markdown (/name.md)",
         ),
-        RulesTarget(
+        PlainRulesTarget(
             "roo-rules",
             "Roo Code Rules",
             ".roo/rules",
-            extension=".md",
-            description="Project rules directory",
+            description="Plain-markdown rules (no frontmatter)",
         ),
-        RulesTarget(
+        PlainRulesTarget(
             "kilo-rules",
             "Kilo Code Rules",
             ".kilocode/rules",
-            extension=".md",
-            description="Project rules directory",
+            description="Plain-markdown rules (no frontmatter)",
         ),
         TraeRulesTarget(
             "trae",
@@ -331,15 +366,15 @@ def build_rules_targets() -> List[Target]:
             ".trae/rules",
             ".trae/user_rules",
             extension=".md",
+            carries=("description", "globs", "always"),
             description="alwaysApply bool + comma-separated globs",
         ),
-        RulesTarget(
+        PlainRulesTarget(
             "qwen-rules",
             "Qwen Code (Alibaba)",
             ".qwen/rules",
             ".qwen/rules",
-            extension=".md",
-            description="Per-rule files; also reads QWEN.md (see qwen-md target)",
+            description="Plain-markdown rules; also reads QWEN.md (see qwen-md target)",
         ),
         KiroSteeringTarget(
             "kiro-steering",
@@ -347,6 +382,7 @@ def build_rules_targets() -> List[Target]:
             ".kiro/steering",
             ".kiro/steering",
             extension=".md",
+            carries=("description", "globs", "always"),
             description="inclusion: always|fileMatch|auto|manual",
         ),
         AugmentRulesTarget(
@@ -355,22 +391,22 @@ def build_rules_targets() -> List[Target]:
             ".augment/rules",
             ".augment/rules",
             extension=".md",
-            description="type: always_apply|agent_requested|manual (no globs)",
             carries=("description", "always"),
+            description="type: always_apply|agent_requested|manual (no globs)",
         ),
         QoderRulesTarget(
             "qoder-rules",
             "Qoder (Alibaba)",
             ".qoder/rules",
             extension=".md",
+            carries=("description", "globs", "always"),
             description="type: always|model|files|manual",
         ),
-        RulesTarget(
+        PlainRulesTarget(
             "amazonq-rules",
             "Amazon Q Developer rules",
             ".amazonq/rules",
-            extension=".md",
-            description="Rules directory (Q CLI frozen; Kiro is the successor)",
+            description="Plain-markdown rules (Q CLI frozen; Kiro is the successor)",
         ),
         AiderConventionsTarget(
             "aider-rules",

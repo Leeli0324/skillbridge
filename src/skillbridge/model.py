@@ -106,14 +106,31 @@ def load_skill(path: Path) -> Skill:
 
 
 def discover_skills(root: Path) -> List[Skill]:
-    """Find every skills/<name>/SKILL.md under ``root``, sorted by name."""
+    """Find every skills/<name>/SKILL.md under ``root``, sorted by name.
+
+    Raises ValueError on the first invalid skill.
+    """
+    skills, errors = discover_skills_with_errors(root)
+    if errors:
+        raise ValueError(errors[0])
+    return skills
+
+
+def discover_skills_with_errors(root: Path):
+    """Like :func:`discover_skills` but returns ``(skills, errors)`` and
+    keeps the valid skills when some files are broken."""
     skills_dir = root / "skills"
     if not skills_dir.is_dir():
-        return []
-    found = sorted(skills_dir.glob("*/SKILL.md"))
-    skills = [load_skill(p) for p in found]
+        return [], []
+    skills: List[Skill] = []
+    errors: List[str] = []
+    for path in sorted(skills_dir.glob("*/SKILL.md")):
+        try:
+            skills.append(load_skill(path))
+        except ValueError as exc:
+            errors.append(str(exc))
     skills.sort(key=lambda s: s.name)
-    return skills
+    return skills, errors
 
 
 SKILL_TEMPLATE = """---

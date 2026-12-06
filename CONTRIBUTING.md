@@ -38,11 +38,13 @@ agent target** or **a fix for a target whose format drifted**.
 ## Running the tests
 
 ```bash
+pip install pyyaml             # dev dependency, test-only
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
-No dependencies needed — the test suite runs on the Python standard
-library only, on Python 3.9+.
+The runtime has **zero** dependencies on Python 3.9+ — that is a core
+promise. The YAML-validity tests use PyYAML but skip automatically
+when it is not installed.
 
 ## Conventions
 
@@ -50,4 +52,7 @@ library only, on Python 3.9+.
 - Target ids are lowercase kebab-case; keep them stable.
 - Merged files MUST use the marker format from `skillbridge.merge`
   so sync stays idempotent and `clean` works.
-- Never overwrite user content outside skillbridge markers.
+- Never overwrite user content outside skillbridge markers, and never
+  overwrite files not recorded in the ownership manifest.
+- `carries` on every target MUST match what `emit` actually writes —
+  the loss report is derived from it.

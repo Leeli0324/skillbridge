@@ -167,7 +167,13 @@ def _parse_scalar(raw: str) -> Union[str, int, float, bool, None]:
 
 
 def to_string(value: Union[str, int, float, bool, None, List]) -> str:
-    """Render a parsed value back into YAML-ish text (for re-emitting)."""
+    """Render a parsed value back into YAML-valid text (for re-emitting).
+
+    Every string is either proven YAML-plain-safe or single-quoted, so
+    downstream agents' strict parsers accept the output. Multi-line
+    strings are collapsed to one line (several agents require
+    single-line descriptions anyway).
+    """
     if value is None:
         return "null"
     if value is True:
@@ -177,11 +183,32 @@ def to_string(value: Union[str, int, float, bool, None, List]) -> str:
     if isinstance(value, (int, float)):
         return str(value)
     if isinstance(value, str):
-        if value == "":
-            return '""'
-        return value
+        return yaml_scalar(value)
     if isinstance(value, list):
         if not value:
             return "[]"
         return "[" + ", ".join(to_string(v) for v in value) + "]"
-    return str(value)
+    return yaml_scalar(str(value))
+
+
+# Characters that are safe inside a YAML plain scalar. The first
+# character is restricted further: plain scalars must not START with an
+# indicator character (*, &, ?, -, :, ,, [, ], {, }, #, |, >, %, @, `).
+_PLAIN_OK = re.compile(r"^[A-Za-z0-9_./][A-Za-z0-9_ ./,*@+()\-]*$")
+_RESERVED = {"true", "false", "yes", "no", "null", "~", "on", "off", "y", "n"}
+
+
+def yaml_scalar(value: str) -> str:
+    """Return ``value`` as a YAML-safe scalar (plain when provably safe,
+    otherwise single-quoted with YAML ''-escaping)."""
+    s = " ".join(str(value).split())  # collapse newlines / runs of whitespace
+    if (
+        s
+        and _PLAIN_OK.match(s)
+        and s.lower() not in _RESERVED
+        and ": " not in s
+        and " #" not in s
+        and not s.endswith(":")
+    ):
+        return s
+    return "'" + s.replace("'", "''") + "'"

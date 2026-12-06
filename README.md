@@ -17,6 +17,9 @@ WorkBuddy, Amazon Q, AntiGravity, and the cross-agent
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![python: 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
 
+> ⚠️ The PyPI name is **`skillbridge-cli`** — `skillbridge` on PyPI is an
+> unrelated EDA package.
+
 ---
 
 ## Why
@@ -48,8 +51,13 @@ skillbridge sync
 ## Quickstart
 
 ```bash
-# install (no dependencies)
-pip install skillbridge        # or: git clone + PYTHONPATH=src
+# install (zero runtime dependencies)
+pip install skillbridge-cli
+# or straight from the repo (no PyPI needed):
+pipx install git+https://github.com/leeli0324/skillbridge
+# or, no install at all:
+git clone https://github.com/leeli0324/skillbridge && cd skillbridge
+export PYTHONPATH=src   # python -m skillbridge ...
 
 # scaffold a new skill
 skillbridge init sql-query-reviewer
@@ -59,8 +67,12 @@ skillbridge sync               # project-level, all agents
 skillbridge sync --scope user  # also install into your ~/ agent dirs
 skillbridge sync --agents claude-code,cursor,copilot-instructions
 
-# see what would be written without writing:
-skillbridge sync --dry-run
+# safety: never overwrites files it doesn't own
+skillbridge sync --dry-run     # see every planned change first
+skillbridge sync --force       # explicitly overwrite foreign/user-edited files
+
+# CI mode: exit 1 when the tree drifts from skills/
+skillbridge sync --check
 
 # see exactly which fields survive in each agent (loss-aware report):
 skillbridge sync --report
@@ -68,7 +80,7 @@ skillbridge sync --report
 # validate your skills:
 skillbridge check
 
-# remove blocks left by deleted skills:
+# remove files of deleted skills (owned files + merged blocks):
 skillbridge clean
 ```
 
@@ -106,7 +118,7 @@ Run `skillbridge sync` and it lands in every agent's native dialect:
 
 ```text
 demo/
-├── .claude/skills/sql-query-reviewer/SKILL.md       # Claude Code
+├── .claude/skills/sql-query-reviewer/SKILL.md       # Claude Code (paths: + when_to_use:)
 ├── .cursor/skills/sql-query-reviewer/SKILL.md       # Cursor (paths: not globs:)
 ├── .cursor/rules/sql-query-reviewer.mdc             # Cursor rules
 ├── .codex/skills/sql-query-reviewer/SKILL.md        # Codex (space-delimited allowed-tools)
@@ -126,12 +138,12 @@ demo/
 
 The **same skill** rendered in three different dialects:
 
-Cursor rules (`.mdc`) — brace-expanded globs:
+Cursor rules (`.mdc`) — globs as a quoted YAML list:
 
 ```markdown
 ---
 description: Review SQL queries, migrations and ORM query code for ...
-globs: {**/*.sql,**/migrations/**,**/*.prisma}
+globs: ['**/*.sql', '**/migrations/**', '**/*.prisma']
 alwaysApply: false
 ---
 # SQL Query Reviewer
@@ -143,7 +155,7 @@ Kiro steering — `inclusion: fileMatch` replaces `always`/`globs`:
 ```markdown
 ---
 inclusion: fileMatch
-fileMatchPattern: ["**/*.sql", "**/migrations/**", "**/*.prisma"]
+fileMatchPattern: ['**/*.sql', '**/migrations/**', '**/*.prisma']
 ---
 # SQL Query Reviewer
 ...
@@ -161,10 +173,10 @@ description: Review SQL queries, migrations and ORM query code for ...
 ```
 
 And `sync --report` makes each agent's trade-offs explicit instead of
-silent:
+silent (always in sync with what was actually written):
 
 ```text
-  claude-code     sql-query-reviewer  carries [name, description, license, allowed-tools]; drops [version, tags, globs, always, when-to-use]
+  claude-code     sql-query-reviewer  carries [name, description, license, allowed-tools, when-to-use, globs]; drops [version, tags, always]
   cursor          sql-query-reviewer  carries [name, description, globs]; drops [license, version, tags, always, allowed-tools, when-to-use]
   gemini          sql-query-reviewer  carries [name, description]; drops [license, version, tags, globs, always, allowed-tools, when-to-use]
   kiro-steering   sql-query-reviewer  carries [description, globs, always]; drops [name, license, version, tags, allowed-tools, when-to-use]
@@ -195,26 +207,36 @@ Code (and OpenClaw, GitLab Duo and others read `skills/` directly).
 2. **Render** — each target is one small class that maps the canonical
    skill to that agent's *documented* native shape:
    - *skill-dir* targets: re-emit `SKILL.md` with a filtered frontmatter
-     (Claude Code gets only the portable subset because claude.ai
-     rejects unknown keys; Gemini gets name+description only;
-     Cursor gets `paths` instead of `globs`; WorkBuddy gets a
-     comma-separated `allowed-tools`...);
+     (Claude Code gets the portable subset plus `paths`/`when_to_use`;
+     Gemini gets name+description only; Cursor gets `paths` instead of
+     `globs`; WorkBuddy gets a comma-separated `allowed-tools`...).
+     **Sidecar files** (`scripts/`, `references/`, `assets/`) are copied
+     verbatim next to the skill;
    - *rules* targets: emit that agent's rules schema (`trigger:` for
      Windsurf, `inclusion:` for Kiro steering, `type:` for Augment and
      Qoder, `paths:` for Cline, `applyTo` for Copilot path
-     instructions...);
+     instructions...). Agents with plain-Markdown rules (Roo, Kilo,
+     Amazon Q, Qwen) get **no frontmatter at all**;
    - *instructions* targets: append a section to the agent's merged
      context file (`AGENTS.md`, `GEMINI.md`, `JULES.md`, `.goosehints`...);
    - *no-skill agents*: Aider gets conventions files, Cline gets
      workflows, Copilot/Factory/Amazon Q get agents/prompts/commands.
+   Every emitted frontmatter is guaranteed YAML-valid (scalars are
+   quoted unless provably plain-safe; globs are always quoted lists).
 3. **Merge idempotently** — merged files use
    `<!-- skillbridge: <name> -->` markers. Re-running `sync` replaces
-   exactly its own blocks; your hand-written instructions are never
-   touched. `clean` removes blocks of deleted skills.
-4. **Report loss honestly** — `sync --report` prints which canonical
-   fields survive in each target and which are intentionally dropped
-   (most converters silently lose `globs`→Kiro `fileMatch` or
-   `always`→Augment `type`; skillbridge says so).
+   exactly its own blocks and is **byte-stable** (a second run produces
+   zero diff). Your hand-written instructions are never touched;
+   corrupted markers abort with an error instead of truncating the file.
+4. **Ownership manifest** — every written file is recorded in
+   `.skillbridge/manifest.json` with a content hash. Files that exist
+   but are not in the manifest (foreign) or were edited after
+   skillbridge wrote them are **refused** unless you pass `--force`.
+   `clean` uses the manifest to delete files of removed skills.
+5. **Report loss honestly** — `sync --report` prints which canonical
+   fields survive in each target and which are intentionally dropped,
+   derived from the same field table the renderer uses, so the report
+   cannot lie about what was written.
 
 ## Supported agents (45 targets)
 
@@ -226,11 +248,16 @@ Code (and OpenClaw, GitLab Duo and others read `skills/` directly).
 | rules (13) | `cursor-rules`, `windsurf`, `cline-rules`, `cline-workflows`, `roo-rules`, `kilo-rules`, `trae`, `qwen-rules`, `kiro-steering`, `augment-rules`, `qoder-rules`, `amazonq-rules`, `aider-rules` |
 | instructions (14) | `copilot-instructions`, `copilot-agents`, `copilot-prompts`, `copilot-path-instructions`, `agents-md`, `gemini-md`, `jules-md`, `qwen-md`, `crush-md`, `qoder-md`, `goosehints`, `factory-commands`, `amazonq-prompts`, `junie-md` |
 
-Every target's path and frontmatter schema is verified against the
-agent's official docs; sources and confidence levels are kept in
-[`research/`](research/) and regenerated when formats drift.
+Paths and schemas are verified against each agent's official docs
+**where they are reachable**; per-agent confidence (high/medium/low)
+and source links are kept in [`research/`](research/) and regenerated
+when formats drift. Targets whose docs we could not verify first-hand
+are marked in `skillbridge list`.
 
 ## Why skillbridge over the alternatives
+
+Comparison snapshot (2026-11-29; full linked table in
+[research/agents-group-c.md](research/agents-group-c.md)):
 
 | | skillbridge | agnostic-ai | transskill | skillforge | Vercel Skills |
 |---|---|---|---|---|---|
@@ -238,7 +265,8 @@ agent's official docs; sources and confidence levels are kept in
 | Targets | **45** | ~33 | 4–5 | 3 | 18+ (install) |
 | Non-skill agents (Aider, Cline rules/workflows, Copilot instructions, Q prompts) | ✅ | partial | ❌ | ❌ | ❌ |
 | Loss-aware field report per target | ✅ `--report` | capability matrix only | `diff` across 4 formats | ❌ | ❌ |
-| Idempotent marker merge | ✅ | ✅ | ❌ | ❌ | n/a |
+| Ownership manifest (refuses overwriting foreign files) | ✅ | ❌ | ❌ | ❌ | n/a |
+| Idempotent marker merge (byte-stable re-sync) | ✅ | ✅ | ❌ | ❌ | n/a |
 | Runtime dependencies | **zero** | Go binary | npm | npm | npm |
 | Fresh 2025–26 targets (Kiro, Kimi, Junie, CodeBuddy, WorkBuddy, Zencoder, GitLab Duo...) | ✅ | partial | ❌ | ❌ | partial |
 
@@ -254,6 +282,24 @@ Real skills you can copy as templates (also used by the test suite):
 - [`skills/security-audit`](skills/security-audit/SKILL.md) — security review with `allowed-tools`
 - [`skills/release-notes-writer`](skills/release-notes-writer/SKILL.md) — block-scalar description
 
+## Known limitations
+
+- **Sidecar files** (`scripts/`, `references/`, `assets/`) are copied
+  only to skill-dir targets; rules/instructions targets cannot carry
+  them and the `--report` says so.
+- **Non-skill mechanisms** (Aider conventions, plain rules, workflows,
+  prompts) carry the skill body and description, not its activation
+  metadata.
+- A few targets are **unverified against first-party docs** (notably
+  `jules-md` — Google's docs were unreachable during research); they
+  are marked as such and kept because the file convention is harmless.
+- **Windows paths** for user-level directories are partially
+  POSIX-assumed; tested in CI on Windows, but per-agent user dirs may
+  need adjustment.
+- The canonical format is a **flat** YAML subset (no nested maps in
+  frontmatter); rich metadata such as `metadata.opencode/autoinvoke`
+  is on the roadmap.
+
 ## FAQ
 
 **Why not just use Claude Code's SKILL.md everywhere?**
@@ -263,24 +309,37 @@ Amazon Q CLI need rules/conventions/prompts. skillbridge speaks every
 dialect, including the ones without a dialect.
 
 **Does it overwrite my files?**
-Only files it created, and only its own marked blocks inside merged
-files. `--dry-run` shows every planned change first.
+Only files it created, tracked in `.skillbridge/manifest.json`. Foreign
+files and user-edited files are refused with a `[conflict]` message
+unless you pass `--force`. Merged files only ever get new or replaced
+marker blocks. `--dry-run` shows every planned change first.
 
 **Which fields survive where?**
 Run `skillbridge sync --report`. Each agent's native format genuinely
 lacks some fields (Gemini takes name+description only; Cline rules take
-only `paths:` globs). The report makes that loss explicit instead of
-silent.
+only `paths:` globs). The report is derived from the same field table
+that drives rendering, so it always matches the written output.
 
 **Can I use it in CI / a monorepo?**
-Yes — `skillbridge sync --root <path>` is deterministic and safe to run
-on every push; pair with `git diff` to review what changed.
+Yes — `skillbridge sync --check --root <path>` exits 1 when the tree
+drifts from `skills/`, and a re-sync is byte-stable, so the check is
+meaningful (no whitespace churn).
+
+**Why is the PyPI package called `skillbridge-cli`?**
+`skillbridge` on PyPI was taken by an unrelated EDA project, so the
+install name is `skillbridge-cli`; the command stays `skillbridge`.
 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Adding a target usually means:
 a `SkillDirTarget`, `RulesTarget` or `InstructionsTarget` instance in
 `src/skillbridge/targets/`, plus one line of tests — ~20 lines total.
+Run the test suite with:
+
+```bash
+pip install pyyaml           # dev dependency, test-only
+python -m unittest discover -s tests -v
+```
 
 ## License
 

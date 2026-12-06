@@ -17,6 +17,9 @@ Amazon Q、AntiGravity，以及跨 Agent 的
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![python: 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
 
+> ⚠️ PyPI 包名是 **`skillbridge-cli`** —— PyPI 上的 `skillbridge` 是
+> 一个无关的 EDA 软件包。
+
 ---
 
 ## 为什么需要它
@@ -48,8 +51,13 @@ skillbridge sync
 ## 快速开始
 
 ```bash
-# 安装（零依赖）
-pip install skillbridge        # 或：git clone 后 PYTHONPATH=src
+# 安装（零运行时依赖）
+pip install skillbridge-cli
+# 或直接从仓库安装（不依赖 PyPI）：
+pipx install git+https://github.com/leeli0324/skillbridge
+# 或完全不安装：
+git clone https://github.com/leeli0324/skillbridge && cd skillbridge
+export PYTHONPATH=src   # python -m skillbridge ...
 
 # 新建一个 skill
 skillbridge init sql-query-reviewer
@@ -59,8 +67,12 @@ skillbridge sync               # 项目级，全部 Agent
 skillbridge sync --scope user  # 同时安装到你的 ~/ 用户级目录
 skillbridge sync --agents claude-code,cursor,copilot-instructions
 
-# 只看不写：
-skillbridge sync --dry-run
+# 安全：绝不覆盖非它管理的文件
+skillbridge sync --dry-run     # 先预览所有改动
+skillbridge sync --force       # 显式覆盖外来/被手工修改的文件
+
+# CI 模式：目录与 skills/ 漂移时 exit 1
+skillbridge sync --check
 
 # 查看每个字段在各个 Agent 中的存活情况（有损映射报告）：
 skillbridge sync --report
@@ -68,7 +80,7 @@ skillbridge sync --report
 # 校验 skill 是否合规：
 skillbridge check
 
-# 清理已删除 skill 残留的块：
+# 清理已删除 skill 的文件（受管文件 + 合并块）：
 skillbridge clean
 ```
 
@@ -106,7 +118,7 @@ when-to-use: "On PRs touching .sql, migrations, or ORM query code"
 
 ```text
 demo/
-├── .claude/skills/sql-query-reviewer/SKILL.md       # Claude Code
+├── .claude/skills/sql-query-reviewer/SKILL.md       # Claude Code（paths: + when_to_use:）
 ├── .cursor/skills/sql-query-reviewer/SKILL.md       # Cursor（用 paths: 而非 globs:）
 ├── .cursor/rules/sql-query-reviewer.mdc             # Cursor rules
 ├── .codex/skills/sql-query-reviewer/SKILL.md        # Codex（allowed-tools 用空格分隔）
@@ -126,12 +138,12 @@ demo/
 
 **同一份 skill**，三种不同方言的真实输出：
 
-Cursor rules（`.mdc`）—— globs 变成花括号展开：
+Cursor rules（`.mdc`）—— globs 是带引号的 YAML 列表：
 
 ```markdown
 ---
 description: Review SQL queries, migrations and ORM query code for ...
-globs: {**/*.sql,**/migrations/**,**/*.prisma}
+globs: ['**/*.sql', '**/migrations/**', '**/*.prisma']
 alwaysApply: false
 ---
 # SQL Query Reviewer
@@ -143,7 +155,7 @@ Kiro steering —— `always`/`globs` 被映射为 `inclusion: fileMatch`：
 ```markdown
 ---
 inclusion: fileMatch
-fileMatchPattern: ["**/*.sql", "**/migrations/**", "**/*.prisma"]
+fileMatchPattern: ['**/*.sql', '**/migrations/**', '**/*.prisma']
 ---
 # SQL Query Reviewer
 ...
@@ -160,10 +172,11 @@ description: Review SQL queries, migrations and ORM query code for ...
 ...
 ```
 
-`sync --report` 把每个 Agent 的字段取舍明明白白列出来，而不是静默丢弃：
+`sync --report` 把每个 Agent 的字段取舍明明白白列出来（报告与实际
+写入的字段始终一致）：
 
 ```text
-  claude-code     sql-query-reviewer  carries [name, description, license, allowed-tools]; drops [version, tags, globs, always, when-to-use]
+  claude-code     sql-query-reviewer  carries [name, description, license, allowed-tools, when-to-use, globs]; drops [version, tags, always]
   cursor          sql-query-reviewer  carries [name, description, globs]; drops [license, version, tags, always, allowed-tools, when-to-use]
   gemini          sql-query-reviewer  carries [name, description]; drops [license, version, tags, globs, always, allowed-tools, when-to-use]
   kiro-steering   sql-query-reviewer  carries [description, globs, always]; drops [name, license, version, tags, allowed-tools, when-to-use]
@@ -193,24 +206,32 @@ SKILL.md 格式的超集，所以这份规范文件本身就能被 Claude Code �
    （标量、行内/块级列表、块标量）。
 2. **渲染** —— 每个目标是一个小类，把规范 skill 映射为该 Agent
    **官方文档描述**的原生形态：
-   - *skill-dir* 族：重新输出 `SKILL.md`，并按需过滤 frontmatter
-     （Claude Code 只给可移植子集，因为 claude.ai/API 会拒绝未知字段；
-     Gemini 只给 name+description；Cursor 把 `globs` 换成 `paths`；
-     WorkBuddy 用逗号分隔的 `allowed-tools`……）；
+   - *skill-dir* 族：重新输出 `SKILL.md` 并过滤 frontmatter（Claude
+     Code 得到可移植子集 + `paths`/`when_to_use`；Gemini 只给
+     name+description；Cursor 把 `globs` 换成 `paths`；WorkBuddy 用
+     逗号分隔的 `allowed-tools`……）。**侧车文件**
+     （`scripts/`、`references/`、`assets/`）原样复制到 skill 旁边；
    - *rules* 族：输出该 Agent 的 rules schema（Windsurf 的 `trigger:`、
      Kiro steering 的 `inclusion:`、Augment 和 Qoder 的 `type:`、
-     Cline 的 `paths:`、Copilot 路径指令的 `applyTo`……）；
+     Cline 的 `paths:`、Copilot 路径指令的 `applyTo`……）。纯
+     Markdown rules 的 Agent（Roo、Kilo、Amazon Q、Qwen）**完全不写
+     frontmatter**；
    - *instructions* 族：把内容追加到该 Agent 的合并上下文文件
      （`AGENTS.md`、`GEMINI.md`、`JULES.md`、`.goosehints`……）；
    - *无 skill 系统的 Agent*：Aider 得到 conventions 文件、Cline 得到
      workflows、Copilot/Factory/Amazon Q 得到 agents/prompts/commands。
+   所有产出的 frontmatter 保证是合法 YAML（标量除非可证明安全否则
+   一律加引号，glob 一律是带引号的列表）。
 3. **幂等合并** —— 合并文件使用
    `<!-- skillbridge: <name> -->` 标记。重复执行 `sync` 只会替换
-   自己的块，你手写的内容永远不会被碰；`clean` 会清理已删除 skill
-   的残留块。
-4. **诚实报告损耗** —— `sync --report` 打印每个字段在各目标中的
-   存活/丢弃情况（多数转换工具会把 `globs`→Kiro `fileMatch`、
-   `always`→Augment `type` 这类映射静默丢掉，skillbridge 会明确说）。
+   自己的块，且**字节级稳定**（第二次运行零 diff）；手写内容永不被
+   碰；标记损坏时直接报错退出，而不是截断文件。
+4. **所有权清单** —— 每个写出的文件都记录在
+   `.skillbridge/manifest.json`（含内容哈希）。已存在但不在清单里
+   （外来文件）或写入后被手工修改的文件会被**拒绝覆盖**，除非显式
+   加 `--force`。`clean` 依据清单删除已移除 skill 的文件。
+5. **诚实报告损耗** —— `sync --report` 的字段取舍与渲染器共用同一张
+   字段表，报告永远与实际产物一致。
 
 ## 支持的 Agent（45 个目标）
 
@@ -222,18 +243,24 @@ SKILL.md 格式的超集，所以这份规范文件本身就能被 Claude Code �
 | rules (13) | `cursor-rules`, `windsurf`, `cline-rules`, `cline-workflows`, `roo-rules`, `kilo-rules`, `trae`, `qwen-rules`, `kiro-steering`, `augment-rules`, `qoder-rules`, `amazonq-rules`, `aider-rules` |
 | instructions (14) | `copilot-instructions`, `copilot-agents`, `copilot-prompts`, `copilot-path-instructions`, `agents-md`, `gemini-md`, `jules-md`, `qwen-md`, `crush-md`, `qoder-md`, `goosehints`, `factory-commands`, `amazonq-prompts`, `junie-md` |
 
-每个目标的路径与 frontmatter schema 都对照官方文档核实过；来源与
-置信度保存在 [`research/`](research/) 目录，格式漂移时可对照更新。
+路径与 schema 均对照各 Agent 官方文档**在可访问范围内**核实；每个
+agent 的置信度（high/medium/low）与来源链接保存在
+[`research/`](research/) 目录。无法第一手验证的目标会在
+`skillbridge list` 中标注。
 
 ## 为什么选 skillbridge（对比同类工具）
+
+对比快照（2026-11-29；完整带链接表格见
+[research/agents-group-c.md](research/agents-group-c.md)）：
 
 | | skillbridge | agnostic-ai | transskill | skillforge | Vercel Skills |
 |---|---|---|---|---|---|
 | 规范格式 | **SKILL.md 优先** | 自有规范 | 自有 IR | 自有格式 | 仅安装 |
 | 目标数 | **45** | ~33 | 4–5 | 3 | 18+（仅安装） |
 | 无 skill 系统的 Agent（Aider、Cline rules/workflows、Copilot instructions、Q prompts） | ✅ | 部分 | ❌ | ❌ | ❌ |
-| 逐目标的有损字段报告 | ✅ `--report` | 仅能力矩阵 | 4 种格式间的 `diff` | ❌ | ❌ |
-| 幂等标记合并 | ✅ | ✅ | ❌ | ❌ | 不适用 |
+| 逐目标有损字段报告 | ✅ `--report` | 仅能力矩阵 | 4 种格式间的 `diff` | ❌ | ❌ |
+| 所有权清单（拒绝覆盖外来文件） | ✅ | ❌ | ❌ | ❌ | 不适用 |
+| 幂等标记合并（字节级稳定重跑） | ✅ | ✅ | ❌ | ❌ | 不适用 |
 | 运行时依赖 | **零** | Go 二进制 | npm | npm | npm |
 | 2025–26 新目标（Kiro、Kimi、Junie、CodeBuddy、WorkBuddy、Zencoder、GitLab Duo…） | ✅ | 部分 | ❌ | ❌ | 部分 |
 
@@ -249,6 +276,21 @@ Agent 格式演化很快。如果某个目标的约定变了，欢迎
 - [`skills/security-audit`](skills/security-audit/SKILL.md) —— 带 `allowed-tools` 的安全审查
 - [`skills/release-notes-writer`](skills/release-notes-writer/SKILL.md) —— 块标量 description 写法
 
+## 已知限制
+
+- **侧车文件**（`scripts/`、`references/`、`assets/`）只会复制到
+  skill-dir 族目标；rules/instructions 族无法携带，`--report` 会
+  明确标注。
+- **非 skill 机制**（Aider conventions、纯 Markdown rules、workflows、
+  prompts）只携带 skill 正文和描述，不带激活元数据。
+- 少数目标**未经第一方文档验证**（尤其是 `jules-md` —— 调研期间
+  Google 文档不可达），已在列表中标注；保留它们是因为其文件约定
+  无害。
+- **Windows 路径**：用户级目录部分按 POSIX 假设，CI 在 Windows 上
+  跑通，但个别 agent 的用户目录可能需要调整。
+- 规范格式是**扁平** YAML 子集（frontmatter 不支持嵌套 map）；
+  `metadata.opencode/autoinvoke` 这类富元数据在 roadmap 中。
+
 ## FAQ
 
 **为什么不直接把 Claude Code 的 SKILL.md 到处复制？**
@@ -258,23 +300,35 @@ rules/conventions/prompts。skillbridge 会说每一种方言，包括"没有
 方言"的。
 
 **会覆盖我的文件吗？**
-只会写它自己创建的文件，合并文件中只替换自己的标记块。所有改动
+只会写它自己创建的文件（记录在 `.skillbridge/manifest.json`）。
+外来文件和被手工修改过的文件会被拒绝并提示 `[conflict]`，除非你
+显式加 `--force`。合并文件只会新增或替换自己的标记块。所有改动
 可先用 `--dry-run` 预览。
 
 **哪些字段在哪个 Agent 能存活？**
 运行 `skillbridge sync --report`。每个 Agent 的原生格式确实缺一些
-字段（Gemini 只要 name+description；Cline rules 只有 `paths:` globs），
-报告会把这种损耗明确呈现，而不是静默丢弃。
+字段（Gemini 只要 name+description；Cline rules 只有 `paths:`
+globs）。报告与渲染共用同一张字段表，永远与实际产物一致。
 
 **能在 CI / monorepo 里用吗？**
-可以 —— `skillbridge sync --root <path>` 是确定性的，每次 push 都
-可以安全执行；配合 `git diff` 审查变更即可。
+可以 —— `skillbridge sync --check --root <path>` 在目录漂移时
+exit 1；重跑字节级稳定，所以 check 结果可信（没有空白 churn）。
+
+**为什么 PyPI 包名是 `skillbridge-cli`？**
+PyPI 上的 `skillbridge` 已被一个无关的 EDA 项目占用，因此安装名
+改为 `skillbridge-cli`；命令行仍是 `skillbridge`。
 
 ## 参与贡献
 
 见 [CONTRIBUTING.md](CONTRIBUTING.md)。新增一个目标通常只需：在
 `src/skillbridge/targets/` 里加一个 `SkillDirTarget`、`RulesTarget`
 或 `InstructionsTarget` 实例，再加一行测试 —— 总共约 20 行。
+运行测试：
+
+```bash
+pip install pyyaml           # 仅测试用的开发依赖
+python -m unittest discover -s tests -v
+```
 
 ## 许可证
 

@@ -3,24 +3,39 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "skillbridge"
-version = "0.1.0"
-description = "Write one skill. Ship it to every agent. One canonical SKILL.md compiled to 30+ coding agents' native formats."
+name = "skillbridge-cli"
+version = "0.2.0"
+description = "Write one skill. Ship it to every agent. One canonical SKILL.md compiled to 45+ coding agents' native formats."
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
-keywords = ["ai", "agents", "skills", "claude-code", "cursor", "codex", "copilot", "rules"]
+license = "MIT"
+authors = [{ name = "skillbridge contributors" }]
+keywords = ["ai", "agents", "skills", "skill-md", "claude-code", "cursor", "codex", "copilot", "rules", "developer-tools"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Code Generators",
 ]
 
+[project.urls]
+Homepage = "https://github.com/leeli0324/skillbridge"
+Documentation = "https://github.com/leeli0324/skillbridge#readme"
+Issues = "https://github.com/leeli0324/skillbridge/issues"
+Research = "https://github.com/leeli0324/skillbridge/tree/main/research"
+
 [project.scripts]
 skillbridge = "skillbridge.cli:main"
+
+[project.optional-dependencies]
+dev = ["pyyaml"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

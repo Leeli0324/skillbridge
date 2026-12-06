@@ -15,6 +15,10 @@ MARKER_OPEN = "<!-- skillbridge: {name} -->"
 MARKER_CLOSE = "<!-- /skillbridge: {name} -->"
 
 
+class MergeError(ValueError):
+    """Raised when a merged file's skillbridge markers are corrupted."""
+
+
 def merge_block(existing: str, content: str) -> str:
     """Insert/replace the skillbridge block for ``content`` in ``existing``.
 
@@ -22,6 +26,10 @@ def merge_block(existing: str, content: str) -> str:
     marker and end with its own close marker (as produced by
     :func:`render_merged_block`), so the block can be located and
     replaced on re-sync.
+
+    Idempotency contract: applying the same content twice (or replacing
+    a block with changed content) never grows the file — every block is
+    separated from its neighbours by exactly one blank line.
     """
     name = _block_name(content)
     if not name:
@@ -30,13 +38,22 @@ def merge_block(existing: str, content: str) -> str:
     close_marker = MARKER_CLOSE.format(name=name)
     start = existing.find(open_marker)
     if start == -1:
+        if not existing.strip():
+            return content.rstrip() + "\n"
         return existing.rstrip("\n") + "\n\n" + content.rstrip() + "\n"
     end = existing.find(close_marker, start)
-    if end == -1:  # corrupted: treat everything after the marker as ours
-        end = len(existing)
-    else:
-        end += len(close_marker)
-    return existing[:start] + content.rstrip() + "\n" + existing[end:]
+    if end == -1:
+        raise MergeError(
+            "corrupted merged file: {} has no matching {}".format(
+                open_marker, close_marker
+            )
+        )
+    end += len(close_marker)
+    # Consume the blank-line padding a previous append left behind, so
+    # re-syncs are byte-stable instead of growing by 1-2 lines per run.
+    rest = existing[end:].lstrip("\n")
+    suffix = "\n\n" + rest if rest else "\n"
+    return existing[:start] + content.rstrip() + suffix
 
 
 def _block_name(content: str) -> str:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import List, Optional
 
+from ..frontmatter import yaml_scalar
 from ..model import Skill
 from .base import OutputFile, Target
 from .renderers import render_instructions_block
@@ -69,7 +70,11 @@ class AgentFileTarget(Target):
             "name: {name}\n"
             "description: {description}\n"
             "---\n\n{body}\n"
-        ).format(name=skill.name, description=skill.description, body=skill.body.strip())
+        ).format(
+            name=skill.name,
+            description=yaml_scalar(skill.description),
+            body=skill.body.strip(),
+        )
         return [OutputFile(rel_path=rel, content=content)]
 
 
@@ -93,7 +98,10 @@ class PromptFileTarget(Target):
             "---\n"
             "description: {description}\n"
             "---\n\n{body}\n"
-        ).format(description=skill.description, body=skill.body.strip())
+        ).format(
+            description=yaml_scalar(skill.description),
+            body=skill.body.strip(),
+        )
         return [OutputFile(rel_path=rel, content=content)]
 
 
@@ -112,9 +120,13 @@ class CopilotPathInstructionsTarget(Target):
 
     def emit(self, skill: Skill, scope: str) -> List[OutputFile]:
         rel = "{}/{}.instructions.md".format(self.project_dir.rstrip("/"), skill.name)
-        lines = ["---", "name: {}".format(skill.name.replace("-", " ").title()), "description: {}".format(skill.description)]
+        lines = [
+            "---",
+            "name: {}".format(skill.name.replace("-", " ").title()),
+            "description: {}".format(yaml_scalar(skill.description)),
+        ]
         if skill.globs:
-            lines.append("applyTo: '{}'".format(",".join(skill.globs)))
+            lines.append("applyTo: {}".format(yaml_scalar(",".join(skill.globs))))
         lines.append("---")
         lines.append("")
         lines.append(skill.body.strip())
@@ -143,7 +155,7 @@ class FactoryCommandTarget(Target):
             "---\n\n"
             "Use the {name} skill for this request.\n\n{body}\n"
         ).format(
-            description=skill.description,
+            description=yaml_scalar(skill.description),
             name=skill.name,
             body=skill.body.strip(),
         )

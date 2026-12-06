@@ -87,7 +87,7 @@ class TestToString(unittest.TestCase):
             self.assertEqual(to_string(value), to_string(value))
 
     def test_empty_string_quoted(self):
-        self.assertEqual(to_string(""), '""')
+        self.assertEqual(to_string(""), "''")
 
 
 if __name__ == "__main__":
