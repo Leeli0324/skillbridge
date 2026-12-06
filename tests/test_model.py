@@ -81,6 +81,38 @@ class TestLoadSkill(unittest.TestCase):
             skills = discover_skills(root)
             self.assertEqual([s.name for s in skills], ["a-skill", "b-skill"])
 
+    def test_always_property_is_type_safe(self):
+        """Quoted "false" must not become True via truthiness."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = load_skill(
+                self._write(
+                    root,
+                    "flag-skill",
+                    '---\nname: flag-skill\ndescription: d\nalways: "false"\n---\n\nbody\n',
+                )
+            )
+            self.assertIs(skill.always, False)
+            skill = load_skill(
+                self._write(
+                    root,
+                    "flag-skill2",
+                    '---\nname: flag-skill2\ndescription: d\nalways: "true"\n---\n\nbody\n',
+                )
+            )
+            self.assertIs(skill.always, True)
+
+    def test_discover_keeps_valid_when_one_is_broken(self):
+        from skillbridge.model import discover_skills_with_errors
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write(root, "ok-skill", GOOD.replace("sql-query-reviewer", "ok-skill"))
+            self._write(root, "broken", "---\nname: Bad_Name\ndescription: d\n---\n\nbody\n")
+            skills, errors = discover_skills_with_errors(root)
+            self.assertEqual([s.name for s in skills], ["ok-skill"])
+            self.assertEqual(len(errors), 1)
+
     def test_new_skill(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

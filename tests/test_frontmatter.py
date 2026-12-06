@@ -23,11 +23,30 @@ class TestParseBlock(unittest.TestCase):
         )
         self.assertEqual(data["name"], "my-skill")
         self.assertEqual(data["description"], "Does a thing")
-        self.assertEqual(data["count"], 42)
-        self.assertEqual(data["ratio"], 1.5)
+        # numbers stay strings (YAML 1.2 core): versions like 1.10 survive
+        self.assertEqual(data["count"], "42")
+        self.assertEqual(data["ratio"], "1.5")
         self.assertIs(data["enabled"], True)
         self.assertIs(data["disabled"], False)
         self.assertIsNone(data["missing"])
+
+    def test_yaml12_booleans(self):
+        """Only true/false are booleans; yes/no stay strings (YAML 1.2)."""
+        data = parse_block("a: no\nb: yes\nc: true\nd: false\n")
+        self.assertEqual(data["a"], "no")
+        self.assertEqual(data["b"], "yes")
+        self.assertIs(data["c"], True)
+        self.assertIs(data["d"], False)
+
+    def test_numeric_versions_stay_strings(self):
+        data = parse_block("version: 1.10\nother: 1.0\n")
+        self.assertEqual(data["version"], "1.10")
+        self.assertEqual(data["other"], "1.0")
+
+    def test_inline_comment_stripped(self):
+        data = parse_block("name: x # a comment\ndesc: 'a # b'\n")
+        self.assertEqual(data["name"], "x")
+        self.assertEqual(data["desc"], "a # b")  # quoted: kept
 
     def test_quoted_scalars(self):
         data = parse_block('name: "sql-reviewer"\ndesc: \'a, b\'\n')
@@ -55,7 +74,7 @@ class TestParseBlock(unittest.TestCase):
     def test_comments_and_blanks_skipped(self):
         data = parse_block("name: x\n\n# a comment\nversion: 2\n")
         self.assertEqual(data["name"], "x")
-        self.assertEqual(data["version"], 2)
+        self.assertEqual(data["version"], "2")  # numbers stay strings
 
     def test_unsupported_nested_map(self):
         with self.assertRaises(FrontmatterError):

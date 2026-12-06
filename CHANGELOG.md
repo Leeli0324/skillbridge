@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here.
 
+## [0.2.1] - 2026-12-06
+
+Follow-up to the second external review. v0.2.0 was published against a
+stale tree (the uploaded repo still contained v0.1.0 sources), so this
+release exists to make the published code match the published docs, and
+fixes the remaining findings.
+
+### Fixed
+
+- **YAML 1.2 scalar semantics**: only `true`/`false` are booleans
+  (`no`/`yes` stay strings); numbers stay strings, so versions like
+  `1.10` are not mangled into floats.
+- **Inline comments**: `name: x # comment` now parses as `x`.
+- **`Skill.always` type safety**: a quoted `"false"` can no longer
+  become `True` through truthiness.
+- **`clean` path probing**: `Target.merged_path(scope)` replaces the
+  dummy-skill probing hack.
+- **Version single source**: `pyproject.toml` reads
+  `skillbridge.__version__` via `dynamic = ["version"]`.
+- **Packaging**: `setuptools>=77` (required by the SPDX `license = "MIT"`
+  string).
+- **Test coverage hole**: direct tests for renderers (yaml helpers,
+  field mapping, globs list, plain rules) — 68 tests total.
+
 ## [0.2.0] - 2026-12-06
 
 Hardening release after an external code review. No breaking changes to

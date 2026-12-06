@@ -1,11 +1,11 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "skillbridge-cli"
-version = "0.2.0"
-description = "Write one skill. Ship it to every agent. One canonical SKILL.md compiled to 45+ coding agents' native formats."
+dynamic = ["version"]
+description = "Write one skill. Ship it to every agent. One canonical SKILL.md compiled to 45 coding agents' native formats."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
@@ -39,3 +39,6 @@ dev = ["pyyaml"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "skillbridge.__version__" }

@@ -49,6 +49,9 @@ class InstructionsTarget(Target):
             )
         ]
 
+    def merged_path(self, scope: str) -> Optional[str]:
+        return self.user_file if scope == "user" else self.project_file
+
 
 class AgentFileTarget(Target):
     """Copilot-style per-agent files with name/description frontmatter."""

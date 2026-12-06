@@ -238,25 +238,19 @@ def cmd_clean(args) -> int:
             changed += 1
         manifest.save()
 
-    # Merged files: strip stale marker blocks (probe targets for paths).
+    # Merged files: strip stale marker blocks.
     registry = build_registry()
     targets = _select_targets(registry, args.agents)
     seen = set()
     for target in targets:
-        if target.kind != "instructions":
-            continue
         for scope in scopes:
             if scope not in target.scopes:
                 continue
-            base = root if scope == "project" else home
-            dummy = Skill(
-                name="dummy", description="", body="", frontmatter={},
-                source=Path(), folder="dummy",
-            )
-            outs = target.emit(dummy, scope)
-            if not outs:
+            rel = target.merged_path(scope)
+            if not rel:
                 continue
-            path = base / outs[0].rel_path
+            base = root if scope == "project" else Path(os.path.expanduser("~"))
+            path = base / rel
             if path in seen:
                 continue
             seen.add(path)
@@ -265,8 +259,9 @@ def cmd_clean(args) -> int:
             if args.dry_run:
                 print("[dry-run] would clean stale blocks in {}".format(path))
                 continue
-            new_text = remove_stale_blocks(path.read_text(encoding="utf-8"), keep)
-            if new_text != path.read_text(encoding="utf-8"):
+            text = path.read_text(encoding="utf-8")
+            new_text = remove_stale_blocks(text, keep)
+            if new_text != text:
                 path.write_text(new_text, encoding="utf-8")
                 print("cleaned {}".format(path))
                 changed += 1

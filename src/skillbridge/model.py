@@ -62,7 +62,16 @@ class Skill:
 
     @property
     def always(self) -> bool:
-        return bool(self.frontmatter.get("always", False))
+        """True only for an actual boolean true (or the string "true").
+
+        A quoted ``"false"`` must NOT become True via truthiness.
+        """
+        value = self.frontmatter.get("always", False)
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            return value.strip().lower() == "true"
+        return False
 
     @property
     def allowed_tools(self) -> List[str]:

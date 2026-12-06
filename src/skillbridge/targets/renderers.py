@@ -37,8 +37,14 @@ def yaml_kv(key: str, value) -> str:
 
 
 def yaml_list(items: List[str]) -> str:
-    """A quoted YAML flow list, e.g. ``["**/*.sql", "migrations/**"]``."""
-    return "[" + ", ".join(to_string(i) for i in items) + "]"
+    """A YAML flow list with every item single-quoted.
+
+    Forced quoting keeps flow lists safe for items containing commas,
+    brackets or leading ``*`` (glob patterns), which would otherwise
+    split the list or be parsed as an alias.
+    """
+    quoted = ["'" + str(i).replace("'", "''") + "'" for i in items]
+    return "[" + ", ".join(quoted) + "]"
 
 
 def _title(skill: Skill) -> str:

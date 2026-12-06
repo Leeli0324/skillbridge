@@ -85,6 +85,8 @@ class SkillDirTarget(Target):
     def _sidecars(self, skill: Skill, base: str) -> List[OutputFile]:
         """Copy scripts/references/assets/... verbatim next to SKILL.md."""
         outs: List[OutputFile] = []
+        if skill.source is None or not skill.source.is_file():
+            return outs
         folder = skill.source.parent
         if not folder.is_dir():
             return outs

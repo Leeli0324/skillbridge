@@ -142,27 +142,24 @@ def _split_inline_list(inner: str) -> List[str]:
     return parts
 
 
-def _parse_scalar(raw: str) -> Union[str, int, float, bool, None]:
+def _parse_scalar(raw: str) -> Union[str, bool, None]:
+    """Parse one scalar with YAML 1.2 core-schema semantics.
+
+    Only ``true``/``false`` are booleans (``yes``/``no`` stay strings, as
+    in YAML 1.2), numbers stay strings (so versions like ``1.10`` are
+    not mangled into floats), and trailing `` # comment`` is stripped
+    from unquoted values.
+    """
     s = raw.strip()
     if len(s) >= 2 and s[0] == s[-1] and s[0] in "\"'":
         return s[1:-1]
     low = s.lower()
-    if low in ("true", "yes"):
-        return True
-    if low in ("false", "no"):
-        return False
-    if low in ("null", "~", ""):
+    if low in ("true", "false"):
+        return low == "true"
+    if low in ("null", "~"):
         return None
-    if re.fullmatch(r"-?\d+", s):
-        try:
-            return int(s)
-        except ValueError:
-            pass
-    if re.fullmatch(r"-?\d+\.\d+", s):
-        try:
-            return float(s)
-        except ValueError:
-            pass
+    # inline comment: only when preceded by whitespace, and only unquoted
+    s = re.split(r"\s+#", s, 1)[0].rstrip()
     return s
 
 
@@ -198,6 +195,9 @@ _PLAIN_OK = re.compile(r"^[A-Za-z0-9_./][A-Za-z0-9_ ./,*@+()\-]*$")
 _RESERVED = {"true", "false", "yes", "no", "null", "~", "on", "off", "y", "n"}
 
 
+_NUMBERISH = re.compile(r"[-+]?[0-9][0-9.eE+-]*")
+
+
 def yaml_scalar(value: str) -> str:
     """Return ``value`` as a YAML-safe scalar (plain when provably safe,
     otherwise single-quoted with YAML ''-escaping)."""
@@ -206,6 +206,7 @@ def yaml_scalar(value: str) -> str:
         s
         and _PLAIN_OK.match(s)
         and s.lower() not in _RESERVED
+        and not _NUMBERISH.fullmatch(s)
         and ": " not in s
         and " #" not in s
         and not s.endswith(":")

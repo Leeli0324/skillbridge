@@ -63,6 +63,14 @@ class Target:
     def emit(self, skill: Skill, scope: str) -> List[OutputFile]:
         raise NotImplementedError
 
+    def merged_path(self, scope: str) -> Optional[str]:
+        """Path of this target's merged context file, if any.
+
+        Used by ``clean`` to locate files without probing with a dummy
+        skill (which would be fragile for empty descriptions/bodies).
+        """
+        return None
+
     def report(self, skill: Skill) -> str:
         carried = [c for c in self.carries if _field_present(skill, c)]
         dropped = [k for k in ("name", "description", "license", "version", "tags",
