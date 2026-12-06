@@ -59,3 +59,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*
+          body_path: docs/release-notes/v0.2.1.md
